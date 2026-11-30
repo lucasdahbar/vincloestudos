@@ -41,6 +41,14 @@ describe('avaliarExclusaoTurma', () => {
     const r = avaliarExclusaoTurma({ ...vazio, presencas: 1, reposicoes: 1, cobrancas: 3 })
     expect(r.motivo).toContain('1 presença registrada')
     expect(r.motivo).toContain('1 reposição')
-    expect(r.motivo).toContain('3 aulas cobradas')
+    expect(r.motivo).toContain('3 aulas em cobrança já confirmada ou enviada')
+  })
+
+  it('aula só em rascunho de cobrança não segura a turma (turma 406, 30/11/2026)', () => {
+    // O rascunho ainda não foi mandado: a exclusão tira o item dele. Quem
+    // monta o histórico conta em `cobrancas` só o que passou do rascunho.
+    const r = avaliarExclusaoTurma({ ...vazio, cobrancas: 0 })
+    expect(r.podeExcluir).toBe(true)
+    expect(r.motivo).toContain('rascunho')
   })
 })

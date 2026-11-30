@@ -11,6 +11,7 @@ import { deveOferecerRenovacao, fimRenovado, resolverFim } from '@/dominio/agend
 import { agoraNaEscola } from '@/dominio/agenda/relogio'
 import { mudaQuandoDaTurma, validarTurma, type EntradaTurma } from '@/dominio/turmas/regras'
 import { avaliarExclusaoTurma } from '@/dominio/turmas/exclusao'
+import { recalcularTotais } from '@/dados/cobrancas'
 import { gerarNomeTurma } from '@/dominio/turmas/nome'
 import { avisarProfessorDaTurma } from '@/dados/avisos-turma'
 import { apagarEventoDaTurma, atualizarAlunosNoEvento, sincronizarEventoDaTurma } from '@/dados/evento-da-turma'
@@ -268,7 +269,12 @@ export async function consultarExclusaoTurma(id: number): Promise<PreviaExclusao
       .from('pendencias_reposicao')
       .select('id, aula:aulas!aula_reposicao_id!inner (turma_id)', cabeca)
       .eq('aula.turma_id', id),
-    supabase.from('itens_cobranca').select('id, aula:aulas!inner (turma_id)', cabeca).eq('aula.turma_id', id),
+    // So o que passou do rascunho: item de Rascunho sai na exclusao (turma 406).
+    supabase
+      .from('itens_cobranca')
+      .select('id, aula:aulas!inner (turma_id), cobranca:cobrancas!inner (status)', cabeca)
+      .eq('aula.turma_id', id)
+      .neq('cobranca.status', 'Rascunho'),
     supabase.from('itens_conta_pagar_professor').select('id', cabeca).eq('turma_id', id),
   ])
 
@@ -307,6 +313,34 @@ export async function excluirTurma(id: number): Promise<{ ok: boolean; erro?: st
 
   const supabase = await clienteServidor()
 
+  // Os itens que ainda estao so em rascunho seguram as aulas. A previa ja
+  // garantiu que nenhum outro existe; o rascunho perde o item, o total e
+  // refeito, e o rascunho que ficou vazio sai.
+  const { data: itensRascunho, error: erroItens } = await supabase
+    .from('itens_cobranca')
+    .select('id, cobranca_id, aula:aulas!inner (turma_id), cobranca:cobrancas!inner (status)')
+    .eq('aula.turma_id', id)
+    .eq('cobranca.status', 'Rascunho')
+  if (erroItens) return { ok: false, erro: erroItens.message }
+  if (itensRascunho && itensRascunho.length > 0) {
+    const { error } = await supabase
+      .from('itens_cobranca')
+      .delete()
+      .in('id', itensRascunho.map((i) => i.id))
+    if (error) return { ok: false, erro: error.message }
+    for (const cobrancaId of new Set(itensRascunho.map((i) => i.cobranca_id as number))) {
+      const { count } = await supabase
+        .from('itens_cobranca')
+        .select('id', { count: 'exact', head: true })
+        .eq('cobranca_id', cobrancaId)
+      if (count === 0) {
+        await supabase.from('cobrancas').delete().eq('id', cobrancaId).eq('status', 'Rascunho')
+      } else {
+        await recalcularTotais(cobrancaId)
+      }
+    }
+  }
+
   // As aulas geradas seguram a turma (on delete restrict). Sem historico, nao
   // ha o que preservar nelas; os links de presenca saem em cascata.
   const { error: erroAulas } = await supabase.from('aulas').delete().eq('turma_id', id)
@@ -322,6 +356,7 @@ export async function excluirTurma(id: number): Promise<{ ok: boolean; erro?: st
 
   revalidatePath('/turmas')
   revalidatePath('/agenda')
+  revalidatePath('/cobrancas', 'layout')
   return { ok: true }
 }
 
