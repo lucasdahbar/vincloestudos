@@ -8,6 +8,7 @@ import { calcularFechamento } from '@/dominio/pagamentos/fechamento'
 import {
   classificarPelaCobranca,
   parteDaAulaOriginal,
+  parteDaReposicao,
   type CandidataAoPagamento,
   type ParteCobrada,
 } from '@/dominio/pagamentos/base-cobrada'
@@ -86,7 +87,7 @@ export async function previaFechamento(professorId: number, ate: string) {
         id, flag_reposicao, aluno_id,
         aluno:alunos!aluno_id (nome),
         aula:aulas!aula_id!inner (
-          id, data_hora_inicio, status, professor_id,
+          id, data_hora_inicio, status, professor_id, servico_id,
           turma:turmas!turma_id!inner (id, nome)
         )
       `)
@@ -104,7 +105,7 @@ export async function previaFechamento(professorId: number, ate: string) {
     flag_reposicao: boolean
     aluno_id: number
     aluno: { nome: string } | null
-    aula: { id: number; data_hora_inicio: string; turma: { id: number; nome: string } }
+    aula: { id: number; data_hora_inicio: string; servico_id: number; turma: { id: number; nome: string } }
   }[]
 
   const desistencias = await desistenciasAPagar(professorId, limite)
@@ -226,7 +227,14 @@ export async function previaFechamento(professorId: number, ate: string) {
                 vigencias.valorServico(origem.servico_id, origem.dia),
               ),
               ...partesDaDiferenca(diferencas, origem.aula_id, p.aluno_id),
-              ...daAula(p.aula.id, p.aluno_id),
+              // Sem nada a cobrar, a reposicao nao tem cobranca (30/11/2026):
+              // conta como R$ 0,00 confirmado, para pagar na semana da aula.
+              parteDaReposicao(
+                parteDaCobranca(itens, p.aula.id, p.aluno_id),
+                vigencias.valorServico(p.aula.servico_id, dia),
+                vigencias.valorServico(origem.servico_id, origem.dia),
+              ),
+              ...partesDaDiferenca(diferencas, p.aula.id, p.aluno_id),
               ...(origem.credito > 0 ? [{ situacao: 'confirmada' as const, valor: -origem.credito }] : []),
             ]
           : p.flag_reposicao

@@ -78,6 +78,24 @@ export function parteDaAulaOriginal(
   return { situacao: 'confirmada', valor: valorDoServico }
 }
 
+/**
+ * A parte da aula de REPOSICAO (30/11/2026). Na turma de mesmo valor ou mais
+ * barata ela nao tem nada a cobrar, e a geracao nao abre cobranca de R$ 0,00
+ * sozinha (`devidosDoRascunho`). Sem isso a aula ficaria "aguardando cobranca"
+ * para sempre; o professor recebe na semana em que deu a aula, sobre o cobrado
+ * na original. Mesma conta da geracao: max(0, destino - origem). Na turma mais
+ * cara a diferenca e cobrada de verdade, entao espera a confirmacao.
+ */
+export function parteDaReposicao(
+  parte: ParteCobrada,
+  valorDestino: Centavos,
+  valorOrigem: Centavos,
+): ParteCobrada {
+  if (parte.situacao === 'confirmada' || valorDestino > valorOrigem) return parte
+  if (parte.situacao === 'rascunho' && parte.valor !== 0) return parte
+  return { situacao: 'confirmada', valor: 0 }
+}
+
 /** O pior estado entre as partes: faltar cobrança pesa mais que estar em rascunho. */
 function situacaoDe(partes: ParteCobrada[]): SituacaoDaCobranca {
   if (partes.length === 0 || partes.some((p) => p.situacao === 'nenhuma')) return 'nenhuma'

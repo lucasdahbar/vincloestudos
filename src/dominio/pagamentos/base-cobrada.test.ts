@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   classificarPelaCobranca,
   parteDaAulaOriginal,
+  parteDaReposicao,
   type CandidataAoPagamento,
   type ParteCobrada,
 } from './base-cobrada'
@@ -150,5 +151,27 @@ describe('parteDaAulaOriginal', () => {
       candidata({ data_aula: '2026-11-10', flag_reposicao: true, cobrancas: [original, confirmada(0)] }),
     ])
     expect(r.pagaveis[0].valor_servico).toBe(9000)
+  })
+})
+
+describe('parteDaReposicao (cobranca de R$ 0,00 nao e aberta, 30/11/2026)', () => {
+  const nenhuma: ParteCobrada = { situacao: 'nenhuma', valor: 0 }
+
+  it('sem item e sem diferença a cobrar, conta como R$ 0,00 confirmado', () => {
+    expect(parteDaReposicao(nenhuma, 9000, 9000)).toEqual({ situacao: 'confirmada', valor: 0 })
+    expect(parteDaReposicao(nenhuma, 7000, 9000)).toEqual({ situacao: 'confirmada', valor: 0 })
+  })
+
+  it('rascunho antigo de R$ 0,00 também não segura o pagamento', () => {
+    expect(parteDaReposicao({ situacao: 'rascunho', valor: 0 }, 9000, 9000)).toEqual({ situacao: 'confirmada', valor: 0 })
+  })
+
+  it('turma de destino mais cara: espera a cobrança da diferença', () => {
+    expect(parteDaReposicao(nenhuma, 12000, 9000)).toEqual(nenhuma)
+    expect(parteDaReposicao({ situacao: 'rascunho', valor: 3000 }, 12000, 9000)).toEqual({ situacao: 'rascunho', valor: 3000 })
+  })
+
+  it('item confirmado vale como está', () => {
+    expect(parteDaReposicao({ situacao: 'confirmada', valor: 0 }, 9000, 9000)).toEqual({ situacao: 'confirmada', valor: 0 })
   })
 })
