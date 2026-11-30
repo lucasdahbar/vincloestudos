@@ -1,4 +1,4 @@
-import { somar, type Centavos } from '@/dominio/dinheiro'
+import { formatarBRL, somar, type Centavos } from '@/dominio/dinheiro'
 import type { OrigemBaixa } from '@/dominio/tipos'
 import type { StatusContaPagar } from '@/dominio/cobrancas/cancelamento'
 
@@ -43,6 +43,12 @@ export function validarBaixa(baixa: Baixa, saldoEmAberto: Centavos): string[] {
 
   if (baixa.valor <= 0) erros.push('O valor pago deve ser maior que zero.')
   if (saldoEmAberto <= 0) erros.push('Esta conta já está paga.')
+  // 30/11/2026: antes passava sem aviso e a conta ficava paga a mais.
+  else if (baixa.valor > saldoEmAberto) {
+    erros.push(
+      `O valor pago (${formatarBRL(baixa.valor)}) é maior que o saldo em aberto (${formatarBRL(saldoEmAberto)}).`,
+    )
+  }
 
   // P4: os dois campos sao mutuamente exclusivos, e a origem decide qual vale.
   if (baixa.origem === 'Conta própria') {
@@ -62,4 +68,39 @@ export function validarBaixa(baixa: Baixa, saldoEmAberto: Centavos): string[] {
   }
 
   return erros
+}
+
+/**
+ * Desfazer uma baixa (decisao do Julio, 30/11/2026): um lancamento errado nao
+ * tinha conserto, porque conta com baixa nao pode ser cancelada. Por enquanto
+ * e so "desfazer e lancar de novo", sem edicao.
+ *
+ * Trava de 3 meses contados da data do pagamento, para nao mexer em mes que ja
+ * foi conferido com o professor. Mes curto: 30/11 + 3 meses = 28/02.
+ */
+export const MESES_PARA_DESFAZER_BAIXA = 3
+
+export function validarDesfazerBaixa(dataDaBaixa: string, hoje: string): string[] {
+  const [a, m, d] = dataDaBaixa.split('-').map(Number)
+  const mesAlvo = m - 1 + MESES_PARA_DESFAZER_BAIXA
+  const ultimoDia = new Date(Date.UTC(a, mesAlvo + 1, 0)).getUTCDate()
+  const limite = new Date(Date.UTC(a, mesAlvo, Math.min(d, ultimoDia)))
+    .toISOString()
+    .slice(0, 10)
+
+  if (hoje > limite) {
+    return [`Este pagamento tem mais de ${MESES_PARA_DESFAZER_BAIXA} meses e não pode mais ser desfeito.`]
+  }
+  return []
+}
+
+/**
+ * Recalcula a conta com as baixas que sobraram. Diferente de `saldoEStatusDaConta`,
+ * sem baixa nenhuma a conta volta para Pendente (e nao fica com o status que tinha).
+ */
+export function statusAposDesfazerBaixa(
+  valorTotal: Centavos,
+  restantes: Centavos[],
+): { saldo: Centavos; status: StatusContaPagar } {
+  return saldoEStatusDaConta(valorTotal, restantes, 'Pendente')
 }

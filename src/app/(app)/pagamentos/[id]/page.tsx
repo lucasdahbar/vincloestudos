@@ -1,3 +1,4 @@
+import { DesfazerPagamento } from './DesfazerPagamento'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { clienteServidor } from '@/dados/cliente'
@@ -121,7 +122,10 @@ export default async function PaginaContaPagar({
                     <span className="block text-sm text-tinta-tenue">{b.observacao}</span>
                   )}
                 </span>
-                <span className="font-medium">{formatarBRL(b.valor)}</span>
+                <span className="flex flex-col items-end gap-1">
+                  <span className="font-medium">{formatarBRL(b.valor)}</span>
+                  <DesfazerPagamento baixaId={b.id} />
+                </span>
               </li>
             ))}
           </ul>

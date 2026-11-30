@@ -12,7 +12,14 @@ import {
   type CandidataAoPagamento,
   type ParteCobrada,
 } from '@/dominio/pagamentos/base-cobrada'
-import { saldoEStatusDaConta, validarBaixa, type Baixa } from '@/dominio/pagamentos/baixa'
+import {
+  saldoEStatusDaConta,
+  statusAposDesfazerBaixa,
+  validarBaixa,
+  validarDesfazerBaixa,
+  type Baixa,
+} from '@/dominio/pagamentos/baixa'
+import { FUSO } from '@/dominio/agenda/evento-google'
 import { rascunhoBateComFechamento } from '@/dominio/pagamentos/rascunho'
 import { podeCancelarContaPagar, type StatusContaPagar } from '@/dominio/cobrancas/cancelamento'
 import { gerarRelatorioFechamento, type LinhaRelatorio } from '@/dominio/pagamentos/relatorio'
@@ -708,6 +715,66 @@ export async function baixasDaConta(contaId: number) {
     conta: { nome: string } | null
     responsavel: { nome: string } | null
   }[]).map((b) => ({ ...b, valor: deNumeric(b.valor) }))
+}
+
+/**
+ * Desfaz uma baixa lançada errada (30/11/2026). Mesmo padrão do cancelamento de
+ * recebimento: a linha sai e vai inteira para o log, que guarda o histórico.
+ * Depois, a gestora lança de novo, certo.
+ */
+export async function desfazerBaixa(
+  baixaId: number,
+  usuario: string,
+): Promise<{ ok: boolean; erros?: string[]; contaId?: number }> {
+  const supabase = await clienteServidor()
+
+  const { data: baixa } = await supabase
+    .from('baixas_conta_pagar')
+    .select('*, conta:contas_pagar_professor!conta_pagar_id (id, valor_total, status)')
+    .eq('id', baixaId)
+    .maybeSingle()
+  if (!baixa) return { ok: false, erros: ['Pagamento não encontrado. Ele pode já ter sido desfeito.'] }
+
+  const conta = baixa.conta as unknown as { id: number; valor_total: string; status: string }
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: FUSO })
+  const erros = validarDesfazerBaixa(baixa.data, hoje)
+  if (erros.length > 0) return { ok: false, erros }
+
+  const { error } = await supabase.from('baixas_conta_pagar').delete().eq('id', baixaId)
+  if (error) return { ok: false, erros: [error.message] }
+
+  // Lê o que sobrou depois de apagar: outra baixa lançada no meio entra na conta.
+  const { data: restantes } = await supabase
+    .from('baixas_conta_pagar')
+    .select('valor, data, origem, conta_id')
+    .eq('conta_pagar_id', conta.id)
+    .order('data')
+  const lista = restantes ?? []
+  const { saldo, status } = statusAposDesfazerBaixa(
+    deNumeric(conta.valor_total),
+    lista.map((b) => deNumeric(b.valor)),
+  )
+  const ultima = lista.at(-1)
+
+  await supabase
+    .from('contas_pagar_professor')
+    .update({
+      status,
+      data_pagamento: saldo === 0 && ultima ? ultima.data : null,
+      conta_id: ultima?.origem === 'Conta própria' ? ultima.conta_id : null,
+    })
+    .eq('id', conta.id)
+
+  const linha = { ...baixa, conta: undefined }
+  await supabase.from('logs_operacionais').insert({
+    acao: 'desfazer_pagamento_professor',
+    entidade: 'contas_pagar_professor',
+    entidade_id: conta.id,
+    usuario,
+    detalhe: { baixa: linha, status_anterior: conta.status, status_resultante: status },
+  })
+
+  return { ok: true, contaId: conta.id }
 }
 
 /**

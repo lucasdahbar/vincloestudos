@@ -5,6 +5,7 @@ import {
   cancelarContaPagar,
   confirmarContaPagar,
   descartarRascunhoDePagamento,
+  desfazerBaixa,
   gerarContaPagar,
   previaFechamento,
   registrarBaixa,
@@ -75,6 +76,17 @@ export async function pagar(
   if (r.ok) {
     revalidatePath('/pagamentos')
     revalidatePath(`/pagamentos/${contaId}`)
+  }
+  return r
+}
+
+/** 30/11/2026: desfaz uma baixa lançada errada (até 3 meses depois). */
+export async function desfazerPagamento(baixaId: number) {
+  const sessao = await exigirGestora()
+  const r = await desfazerBaixa(baixaId, sessao.nome)
+  if (r.ok) {
+    revalidatePath('/pagamentos')
+    revalidatePath(`/pagamentos/${r.contaId}`)
   }
   return r
 }

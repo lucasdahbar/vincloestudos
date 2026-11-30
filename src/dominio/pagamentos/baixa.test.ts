@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { deReal } from '@/dominio/dinheiro'
-import { saldoEStatusDaConta, validarBaixa, type Baixa } from './baixa'
+import {
+  saldoEStatusDaConta,
+  statusAposDesfazerBaixa,
+  validarBaixa,
+  validarDesfazerBaixa,
+  type Baixa,
+} from './baixa'
 
 const TOTAL = deReal(500)
 
@@ -96,5 +102,47 @@ describe('validarBaixa (P4)', () => {
 
   it('recusa baixa em conta já paga', () => {
     expect(validarBaixa(daConta, 0)).toContain('Esta conta já está paga.')
+  })
+})
+
+describe('validarBaixa: valor acima do saldo (30/11/2026)', () => {
+  const base: Baixa = { valor: deReal(301), origem: 'Outro', conta_id: null, responsavel_id: null }
+
+  it('recusa baixa maior que o saldo em aberto', () => {
+    expect(validarBaixa(base, deReal(300))).toContain(
+      'O valor pago (R$ 301,00) é maior que o saldo em aberto (R$ 300,00).',
+    )
+  })
+
+  it('aceita baixa igual ao saldo', () => {
+    expect(validarBaixa({ ...base, valor: deReal(300) }, deReal(300))).toEqual([])
+  })
+})
+
+describe('desfazer baixa (30/11/2026)', () => {
+  it('pode desfazer até 3 meses depois da data do pagamento', () => {
+    expect(validarDesfazerBaixa('2026-08-30', '2026-11-30')).toEqual([])
+  })
+
+  it('trava depois de 3 meses', () => {
+    expect(validarDesfazerBaixa('2026-08-29', '2026-11-30')).toEqual([
+      'Este pagamento tem mais de 3 meses e não pode mais ser desfeito.',
+    ])
+  })
+
+  it('fim de mes: 30/11 trava em 28/02 + 1', () => {
+    expect(validarDesfazerBaixa('2026-11-30', '2027-02-28')).toEqual([])
+    expect(validarDesfazerBaixa('2026-11-30', '2027-03-01')).toHaveLength(1)
+  })
+
+  it('sem baixa restante, a conta volta para Pendente', () => {
+    expect(statusAposDesfazerBaixa(TOTAL, [])).toEqual({ saldo: TOTAL, status: 'Pendente' })
+  })
+
+  it('com baixa restante menor que o total, fica Parcial', () => {
+    expect(statusAposDesfazerBaixa(TOTAL, [deReal(100)])).toEqual({
+      saldo: deReal(400),
+      status: 'Parcial',
+    })
   })
 })
