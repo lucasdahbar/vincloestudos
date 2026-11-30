@@ -28,3 +28,18 @@ export function gerarNomeTurma(componentes: ComponentesDoNome): string {
     .filter((parte) => parte !== '')
     .join(SEPARADOR)
 }
+
+/**
+ * O titulo do evento de uma aula so (30/11/2026, pedido do Julio): a aula que
+ * mudou de modalidade leva a dela no fim do nome, sem mudar o nome da turma.
+ * Nome que nao termina na modalidade da turma fica como esta.
+ */
+export function nomeDaAula(
+  nomeDaTurma: string,
+  modalidadeDaTurma: Modalidade,
+  modalidadeDaAula: Modalidade,
+): string {
+  const fim = `${SEPARADOR}${modalidadeDaTurma}`
+  if (modalidadeDaTurma === modalidadeDaAula || !nomeDaTurma.endsWith(fim)) return nomeDaTurma
+  return `${nomeDaTurma.slice(0, -fim.length)}${SEPARADOR}${modalidadeDaAula}`
+}

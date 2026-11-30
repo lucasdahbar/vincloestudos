@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gerarNomeTurma } from './nome'
+import { gerarNomeTurma, nomeDaAula } from './nome'
 
 describe('gerarNomeTurma', () => {
   it('concatena todos os componentes na ordem do requisito', () => {
@@ -60,5 +60,24 @@ describe('gerarNomeTurma', () => {
         modalidade: null,
       }),
     ).toBe('')
+  })
+})
+
+// 30/11/2026: a aula que mudou de modalidade não pode levar a da turma no título.
+describe('nomeDaAula', () => {
+  const nome = 'Português · 6º ano · Colégio Santo Inácio · Aula regular de reforço 1h - individual · Online'
+
+  it('troca a modalidade do fim do nome pela da aula', () => {
+    expect(nomeDaAula(nome, 'Online', 'Presencial')).toBe(
+      'Português · 6º ano · Colégio Santo Inácio · Aula regular de reforço 1h - individual · Presencial',
+    )
+  })
+
+  it('mantém o nome quando a modalidade é a mesma', () => {
+    expect(nomeDaAula(nome, 'Online', 'Online')).toBe(nome)
+  })
+
+  it('não mexe em nome que não termina na modalidade da turma', () => {
+    expect(nomeDaAula('Turma editada à mão', 'Online', 'Presencial')).toBe('Turma editada à mão')
   })
 })

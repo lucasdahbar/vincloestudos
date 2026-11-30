@@ -31,6 +31,7 @@ import {
   horariosPassadosDivergentes,
 } from '@/dominio/agenda/ocorrencias'
 import { agoraNaEscola } from '@/dominio/agenda/relogio'
+import { nomeDaAula } from '@/dominio/turmas/nome'
 import type { Frequencia } from '@/dominio/tipos'
 
 const CAMPOS_TURMA =
@@ -238,6 +239,8 @@ async function sincronizarAvulsos(
       const original = a.data_hora_original ? String(a.data_hora_original).slice(0, 16) : null
       const r = await sincronizarEvento({
         ...eventoSemAlunos(turma, professor?.email ?? null, link),
+        // O titulo tambem leva a modalidade da aula (30/11/2026); a turma nao muda.
+        nome: nomeDaAula(turma.nome, turma.modalidade, a.modalidade),
         // A modalidade e o link desta aula, que podem diferir dos da turma
         // (bug de 09/11/2026: presencial que virou online saia sem link).
         modalidade: a.modalidade,
