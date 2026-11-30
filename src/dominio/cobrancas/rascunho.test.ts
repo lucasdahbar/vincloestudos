@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemMontado } from './geracao'
-import { planejarRascunho, resumoDaGeracao, type ItemDoRascunho } from './rascunho'
+import { devidosDoRascunho, planejarRascunho, resumoDaGeracao, type ItemDoRascunho } from './rascunho'
 
 const existente = (over: Partial<ItemDoRascunho> = {}): ItemDoRascunho => ({
   id: 1,
@@ -138,5 +138,26 @@ describe('planejarRascunho com diferenca de servico', () => {
   it('a diferenca que deixou de valer sai do rascunho', () => {
     const plano = planejarRascunho([existente(), existente({ id: 2, valor_original: 4500, diferenca_id: 7 })], [montado()])
     expect(plano.apagar).toEqual([2])
+  })
+})
+
+describe('devidosDoRascunho (cobranca de R$ 0,00, 30/11/2026)', () => {
+  const reposicao = montado({ aula_id: 20, valor_original: 0, valor_final: 0, descricao: 'Reposição' })
+
+  it('sem nada a cobrar, não abre rascunho', () => {
+    expect(devidosDoRascunho([reposicao])).toEqual([])
+  })
+
+  it('o rascunho zerado que já existe se esvazia', () => {
+    const plano = planejarRascunho([existente({ aula_id: 20, valor_original: 0 })], devidosDoRascunho([reposicao]))
+    expect(plano.apagar).toEqual([1])
+  })
+
+  it('com outra aula a cobrar, a reposição de R$ 0,00 entra junto', () => {
+    expect(devidosDoRascunho([montado(), reposicao])).toEqual([montado(), reposicao])
+  })
+
+  it('desconto que zera o total também não abre rascunho', () => {
+    expect(devidosDoRascunho([montado({ desconto: 10000, valor_final: 0 })])).toEqual([])
   })
 })

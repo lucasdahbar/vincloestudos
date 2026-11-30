@@ -6,7 +6,7 @@ import { deNumeric, formatarBRL, paraNumeric, somar, type Centavos } from '@/dom
 import { carregarVigencias } from './vigencias'
 import { creditosAoCancelarCobranca, podeCancelarCobranca, type StatusCobranca } from '@/dominio/cobrancas/cancelamento'
 import { montarCobrancas, type AulaFaturavel } from '@/dominio/cobrancas/geracao'
-import { planejarRascunho, type ItemDoRascunho } from '@/dominio/cobrancas/rascunho'
+import { devidosDoRascunho, planejarRascunho, type ItemDoRascunho } from '@/dominio/cobrancas/rascunho'
 import { gerarTextoCobranca, type ItemDoTexto } from '@/dominio/cobrancas/texto'
 import { cobradasEmOutroMes } from '@/dominio/cobrancas/outro-mes'
 import { ehComplementar } from '@/dominio/cobrancas/complementar'
@@ -372,7 +372,8 @@ export async function gerarCobrancasDoMes(mes: string): Promise<{
   for (const responsavelId of responsaveis) {
     const plano = planejarRascunho(
       noRascunho.get(responsavelId) ?? [],
-      devidas.get(responsavelId)?.itens ?? [],
+      // Sem nada a cobrar, nao abre rascunho de R$ 0,00 (e esvazia o que houver).
+      devidosDoRascunho(devidas.get(responsavelId)?.itens ?? []),
     )
     const trazidos = trazer.get(responsavelId) ?? []
     if (

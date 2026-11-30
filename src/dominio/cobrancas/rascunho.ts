@@ -44,6 +44,19 @@ const chave = (i: { aula_id: number; aluno_id: number; diferenca_id?: number | n
   `${i.aula_id}:${i.aluno_id}:${i.diferenca_id ?? ''}`
 
 /**
+ * O que o rascunho do responsavel deve conter (30/11/2026). Se nada do que a
+ * montagem devolve tem valor, nao ha o que cobrar: a cobranca de R$ 0,00 nao
+ * pode ser confirmada nem receber baixa e so polui a lista. O caso tipico e a
+ * reposicao em turma de mesmo valor depois de o mes ja ter sido confirmado. O
+ * item de R$ 0,00 so entra quando vai junto de algo a cobrar, para a familia
+ * ver a reposicao listada. A reposicao continua registrada na pendencia e na
+ * presenca; o pagamento do professor nao depende desse item.
+ */
+export function devidosDoRascunho(montados: ItemMontado[]): ItemMontado[] {
+  return montados.some((m) => m.valor_final > 0) ? montados : []
+}
+
+/**
  * Compara o que está no rascunho com o que a montagem devolve agora.
  *
  * O desconto digitado à mão é da gestora e sobrevive: só é limitado ao novo
