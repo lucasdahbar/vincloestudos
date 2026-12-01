@@ -101,6 +101,18 @@ export function avisoDeReposicao(flagReposicao: boolean): string | null {
     : null
 }
 
+/**
+ * Caso Luis Henrique (01/12/2026): a matricula marcada "Reposicao" a mao fica
+ * sem aula de origem (sem pendencia), e a geracao e o pagamento nao tem como
+ * calcular nada dela: a aula fica para sempre "esperando a cobranca". A marca
+ * so nasce pela tela de Reposicoes; aqui ela pode ser mantida ou tirada.
+ * `anterior` e a marca de antes da edicao (null na matricula nova).
+ */
+export function erroDeReposicaoAvulsa(flagReposicao: boolean, anterior: boolean | null): string | null {
+  if (!flagReposicao || anterior === true) return null
+  return 'Reposição se marca pela tela de Reposições, que liga a aula perdida à aula de destino. Sem isso, a aula não entra na cobrança nem no pagamento do professor.'
+}
+
 export type Desmatricula =
   | { acao: 'encerrar'; data_fim: string; status: 'Ativa' | 'Encerrada' }
   | { acao: 'excluir' }

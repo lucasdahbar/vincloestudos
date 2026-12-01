@@ -9,7 +9,7 @@ import { acertarCobrancasDaSaida, acertarCreditosDaVolta } from '@/dados/credito
 import { formatarBRL } from '@/dominio/dinheiro'
 import { enfileirarBoasVindas } from '@/dados/notificacoes'
 import { agoraNaEscola } from '@/dominio/agenda/relogio'
-import { comoDesmatricular, mandaBoasVindas, matriculaParaAntecipar, validarMatricula } from '@/dominio/matriculas/regras'
+import { comoDesmatricular, erroDeReposicaoAvulsa, mandaBoasVindas, matriculaParaAntecipar, validarMatricula } from '@/dominio/matriculas/regras'
 import { erroDeAulaComChamada, erroDePeriodoSemAula } from '@/dominio/matriculas/periodo'
 
 export interface EntradaDeMatricula {
@@ -50,7 +50,7 @@ export async function salvarMatricula(
       .eq('turma_id', entrada.turma_id ?? -1),
     // A turma de antes da edicao: se a matricula mudou de turma, o aluno sai
     // do evento da antiga.
-    supabase.from('matriculas').select('turma_id, data_inicio, data_fim').eq('id', id ?? -1).maybeSingle(),
+    supabase.from('matriculas').select('turma_id, data_inicio, data_fim, flag_reposicao').eq('id', id ?? -1).maybeSingle(),
     supabase
       .from('aulas')
       .select('id, status, data_hora_inicio, data_hora_referencia')
@@ -75,6 +75,9 @@ export async function salvarMatricula(
     existentes ?? [],
   )
   if (erros.length > 0) return { ok: false, erros }
+
+  const avulsa = erroDeReposicaoAvulsa(entrada.flag_reposicao, anterior ? anterior.flag_reposicao : null)
+  if (avulsa) return { ok: false, erros: [avulsa] }
 
   // So na matricula nova ou quando as datas mudam: editar outra coisa numa
   // matricula antiga (cujas aulas ja foram excluidas, por exemplo) continua

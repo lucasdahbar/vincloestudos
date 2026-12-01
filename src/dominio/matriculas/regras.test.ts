@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comoDesmatricular, mandaBoasVindas, matriculaParaAntecipar, validarMatricula, type EntradaMatricula, type TurmaDaMatricula } from './regras'
+import { comoDesmatricular, erroDeReposicaoAvulsa, mandaBoasVindas, matriculaParaAntecipar, validarMatricula, type EntradaMatricula, type TurmaDaMatricula } from './regras'
 
 const turmaAtiva: TurmaDaMatricula = { status: 'Ativa' }
 const turmaEncerrada: TurmaDaMatricula = { status: 'Encerrada' }
@@ -240,5 +240,26 @@ describe('mandaBoasVindas', () => {
 
   it('nao manda para a reposicao', () => {
     expect(mandaBoasVindas({ flag_reposicao: true, data_inicio: '2026-10-15', data_fim: null })).toBe(false)
+  })
+})
+
+// Caso Luis Henrique (01/12/2026): a matricula marcada "Reposicao" a mao nao
+// tem aula de origem, entao nunca entra na cobranca nem no pagamento.
+describe('erroDeReposicaoAvulsa', () => {
+  it('recusa marcar reposição numa matrícula nova', () => {
+    expect(erroDeReposicaoAvulsa(true, null)).toMatch(/Reposições/)
+  })
+
+  it('recusa ligar a marca numa matrícula que não era de reposição', () => {
+    expect(erroDeReposicaoAvulsa(true, false)).toMatch(/Reposições/)
+  })
+
+  it('deixa editar a matrícula criada pela tela de Reposições', () => {
+    expect(erroDeReposicaoAvulsa(true, true)).toBeNull()
+  })
+
+  it('deixa desmarcar e deixa a matrícula comum', () => {
+    expect(erroDeReposicaoAvulsa(false, true)).toBeNull()
+    expect(erroDeReposicaoAvulsa(false, null)).toBeNull()
   })
 })

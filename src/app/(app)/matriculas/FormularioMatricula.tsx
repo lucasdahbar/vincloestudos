@@ -154,15 +154,19 @@ export function FormularioMatricula({
           </Campo>
         </div>
 
-        <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
-          <input
-            type="checkbox"
-            checked={estado.flag_reposicao}
-            onChange={(e) => setEstado((a) => ({ ...a, flag_reposicao: e.target.checked }))}
-            className="size-5 accent-destaque"
-          />
-          <span className="font-medium">Matrícula de reposição</span>
-        </label>
+        {/* A marca so nasce pela tela de Reposicoes (erroDeReposicaoAvulsa):
+            aqui ela aparece apenas na matricula que ja e de reposicao. */}
+        {matricula?.flag_reposicao && (
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              checked={estado.flag_reposicao}
+              onChange={(e) => setEstado((a) => ({ ...a, flag_reposicao: e.target.checked }))}
+              className="size-5 accent-destaque"
+            />
+            <span className="font-medium">Matrícula de reposição</span>
+          </label>
+        )}
 
         <AnimatePresence>
           {aviso && (
