@@ -365,7 +365,20 @@ export async function gerarCobrancasDoMes(mes: string): Promise<{
   const devidas = new Map(montadas.map((c) => [c.responsavel_id, c]))
   // Tambem quem tem rascunho mas nao tem mais nada a cobrar: o rascunho dele
   // precisa esvaziar.
-  const responsaveis = new Set([...devidas.keys(), ...noRascunho.keys()])
+  // E o rascunho do mes ja vazio (perdeu a ultima aula por outro caminho:
+  // troca de servico, aula tirada, matricula desfeita). Sem item, ele nao
+  // aparecia acima e ficava para sempre na tela (caso Ana Angelica,
+  // 01/12/2026). O aplicar_plano_rascunho o apaga: so sem item e sem
+  // recebimento.
+  const { data: rascunhosDoMes } = await supabase
+    .from('cobrancas')
+    .select('responsavel_id')
+    .eq('status', 'Rascunho')
+    .eq('mes_referencia', primeiro)
+  const vazios = new Set(
+    (rascunhosDoMes ?? []).map((c) => c.responsavel_id as number).filter((r) => !noRascunho.has(r)),
+  )
+  const responsaveis = new Set([...devidas.keys(), ...noRascunho.keys(), ...vazios])
 
   const total = { criadas: 0, adicionados: 0, removidos: 0, atualizados: 0, falhas: [] as string[] }
 
@@ -377,6 +390,7 @@ export async function gerarCobrancasDoMes(mes: string): Promise<{
     )
     const trazidos = trazer.get(responsavelId) ?? []
     if (
+      !vazios.has(responsavelId) &&
       plano.apagar.length === 0 &&
       plano.atualizar.length === 0 &&
       plano.inserir.length === 0 &&
