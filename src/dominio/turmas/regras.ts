@@ -136,6 +136,15 @@ type QuandoDaTurma = Pick<
 export function mudaQuandoDaTurma(atual: QuandoDaTurma, entrada: QuandoDaTurma): boolean {
   const hora = (h: string) => h.slice(0, 5)
   const dias = (d: number[]) => [...d].sort((a, b) => a - b).join(',')
+  // Bug de 04/12/2026: na aula unica o formulario manda os padroes da
+  // recorrente (Semanal, 1, hoje), e o banco guarda null. So data e hora contam.
+  if (atual.tipo_recorrencia === 'Único' && entrada.tipo_recorrencia === 'Único') {
+    return (
+      (atual.data_unica ?? null) !== (entrada.data_unica ?? null) ||
+      hora(atual.horario_inicio) !== hora(entrada.horario_inicio) ||
+      hora(atual.horario_fim) !== hora(entrada.horario_fim)
+    )
+  }
   return (
     atual.tipo_recorrencia !== entrada.tipo_recorrencia ||
     (atual.data_unica ?? null) !== (entrada.data_unica ?? null) ||

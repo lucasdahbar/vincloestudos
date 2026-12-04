@@ -187,4 +187,22 @@ describe('mudaQuandoDaTurma', () => {
     expect(mudaQuandoDaTurma(atual, { ...atual, intervalo: 2 })).toBe(true)
     expect(mudaQuandoDaTurma(atual, { ...atual, data_inicio: '2026-10-01' })).toBe(true)
   })
+
+  // Bug de 04/12/2026 (turma 502): na aula unica o formulario manda os padroes
+  // da recorrente (Semanal, 1); o banco tem null. Nao e mudanca.
+  it('aula única: ignora os campos da repetição que o formulário manda por padrão', () => {
+    const unica = {
+      tipo_recorrencia: 'Único' as const,
+      data_unica: '2026-12-03',
+      frequencia: null,
+      intervalo: null,
+      data_inicio: '2026-12-04',
+      dias_semana: [],
+      horario_inicio: '16:30:00',
+      horario_fim: '18:00:00',
+    }
+    const doFormulario = { ...unica, frequencia: 'Semanal' as const, intervalo: 1, horario_inicio: '16:30', horario_fim: '18:00' }
+    expect(mudaQuandoDaTurma(unica, doFormulario)).toBe(false)
+    expect(mudaQuandoDaTurma(unica, { ...doFormulario, data_unica: '2026-12-05' })).toBe(true)
+  })
 })
