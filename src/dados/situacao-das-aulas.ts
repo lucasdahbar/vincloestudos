@@ -75,7 +75,11 @@ export async function situacoesDasAulas(aulas: AulaParaSituacao[]): Promise<Map<
       .from('matriculas')
       .select('turma_id, data_inicio, data_fim')
       .in('turma_id', turmas)
-      .eq('status', 'Ativa')
+      // Matricula encerrada vale ate o data_fim, como em dados/lista-da-aula.ts
+      // (caso Arthur/Erico/Manuella/Maria Aparecida, 07/12/2026: turma
+      // encerrada depois da aula de 30/11 fazia a aula passada aparecer
+      // "sem alunos").
+      .or('status.eq.Ativa,data_fim.not.is.null')
       .order('id')
       .range(de, ate),
   )) as { turma_id: number; data_inicio: string; data_fim: string | null }[]
