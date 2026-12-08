@@ -51,7 +51,11 @@ export async function montarListaDaAula(
       .from('matriculas')
       .select('aluno_id, flag_reposicao, data_fim, aluno:alunos!aluno_id (nome)')
       .eq('turma_id', aula.turma_id)
-      .eq('status', 'Ativa')
+      // Matricula encerrada continua valendo ate o data_fim (caso Lara, 30/11:
+      // a turma acabou nesse dia e a aula ficou sem aluno). 'Encerrada' so
+      // quer dizer que o fim ja passou; quem decide e o periodo, como em
+      // dados/cobrancas.ts.
+      .or('status.eq.Ativa,data_fim.not.is.null')
       .lte('data_inicio', dia),
     db
       .from('pendencias_reposicao')
