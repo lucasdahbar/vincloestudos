@@ -6,6 +6,8 @@ import { PainelRelacionados, paineisDe } from '@/cadastros/motor/Relacionados'
 import { BotaoExcluir } from '@/cadastros/motor/BotaoExcluir'
 import { paraCliente } from '@/cadastros/tipos'
 import { LinkDoProfessor } from './LinkDoProfessor'
+import { Historico } from './Historico'
+import { historicoDe } from '@/dados/historico'
 import { carregarModelosDaSessao } from '@/dados/mensagens-modelo'
 import { textoDoModelo } from '@/dominio/mensagens-modelo/catalogo'
 import { headers } from 'next/headers'
@@ -95,6 +97,17 @@ export default async function PaginaEdicao({
           {paineis.map((painel) => (
             <PainelRelacionados key={painel.titulo} painel={painel} />
           ))}
+        </div>
+      )}
+
+      {(cadastro === 'alunos' || cadastro === 'responsaveis') && (
+        <div className="max-w-2xl">
+          <Historico
+            eventos={await historicoDe(
+              cadastro === 'alunos' ? { aluno: Number(id) } : { responsavel: Number(id) },
+            )}
+            mostrarAluno={cadastro === 'responsaveis'}
+          />
         </div>
       )}
     </div>
